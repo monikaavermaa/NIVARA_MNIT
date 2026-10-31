@@ -1,0 +1,444 @@
+================================================================================
+  NIVARA — TECH STACK (complete, as-built)
+  Trust & Risk Intelligence Layer for Tokenised Real-World Assets
+  All data is DEMO / SYNTHETIC. Testnet only. Not investment advice.
+================================================================================
+
+
+────────────────────────────────────────────────────────────────────────────────
+ 1.  LANGUAGE
+────────────────────────────────────────────────────────────────────────────────
+
+  TypeScript 5.9        Primary language for all app code (strict mode)
+  JavaScript (ESM)      Hardhat config, deploy scripts, contract tests
+  Solidity 0.8.24       Smart contracts (ERC-1155, ERC-20, KYC registry)
+  SQL                   SQLite schema, triggers, indexes (plain ANSI SQL)
+  CSS (Tailwind JIT)    Utility-first styling
+
+  Runtime requirement:  Node.js >= 22.13  (uses built-in node:sqlite, node:crypto)
+
+
+────────────────────────────────────────────────────────────────────────────────
+ 2.  FRONTEND
+────────────────────────────────────────────────────────────────────────────────
+
+  Next.js 15.5          React Server Components, App Router, Server Actions
+  React 19.3            UI library (concurrent mode, useTransition)
+  React DOM 19.3        DOM rendering
+  Tailwind CSS 3.4      Utility-first CSS, custom design tokens (ink / brand palette)
+  PostCSS 8             CSS processing pipeline
+  Autoprefixer 10       Vendor prefix injection
+  @xyflow/react 12      Interactive dependency graph / risk-map canvas (React Flow)
+
+  Pages (App Router routes):
+    /                   Landing
+    /dashboard          Risk summary, stale evidence, exposure by issuer/custodian
+    /assets             Asset directory with health meters
+    /assets/[id]        Asset detail: evidence, claims, reconciliation, health, graph
+    /market             Order book, buy/sell, MetaMask panel
+    /lab                Adversarial what-if scenarios (8 types, saved + replayable)
+    /graph              Dependency risk map with incident traversal
+    /evidence           Evidence registry with challenge / review workflow
+    /findings           Risk findings with reviewer workflow
+    /findings/[id]      Finding detail + incident report export
+    /liquidity          Simulated order-book walk (depth, slippage, unfilled qty)
+    /audit              Append-only, hash-chained audit log
+    /receipts           Trade / payment receipts with SHA-256 proof
+    /kyc                Identity KYC flow (Aadhaar + selfie + PAN + questionnaire)
+    /settings           Account & API settings
+    /signin             Email + password + OTP email-verification sign-in
+    /signup             Account creation with email + domain validation
+
+
+────────────────────────────────────────────────────────────────────────────────
+ 3.  BACKEND / SERVER
+────────────────────────────────────────────────────────────────────────────────
+
+  Next.js API (RSC + Route Handler)
+    Single catch-all route handler:  src/app/api/[...path]/route.ts
+    Method: HTTP REST; request/response: { ok, data | error } JSON envelope
+    Input validation: Zod 4 schemas on every endpoint
+    Rate limiting: in-process counters (sign-in, payments, AI explain, faucet)
+
+  Key server modules (src/lib/):
+    db.ts               SQLite wrapper + schema + append-only triggers + audit chain
+    engine.ts           Snapshot loader + 18 deterministic collateral rules (R01–R18)
+                        + scan persistence + finding hydration
+    analysis.ts         Evidence Health (7 dimensions), risk-map graph traversal,
+                        8 what-if scenarios, order-book liquidity walk
+    queries.ts          All read queries (dashboard, asset detail, market data, etc.)
+    services.ts         All write mutations (evidence workflow, trades, eligibility gate)
+    seed.ts             Synthetic dataset (assets, series, claims, evidence, parties)
+    eligibility.ts      Random forest buy-eligibility model (training + inference)
+    payments.ts         Razorpay test-mode + demo checkout + withdrawal limits
+    auth.ts             scrypt password hashing, session tokens, email OTP codes
+    kyc.ts              Aadhaar Verhoeff check, PAN validation, risk questionnaire
+    riskModel.ts        Questionnaire-based risk profile (trained weights JSON)
+    suitability.ts      Asset risk tiers, lock-in, volatility labels
+    ai.ts               LLM adapter + deterministic template fallback
+    util.ts             UUID, SHA-256, normalisation, Haversine, Jaccard, stableHash
+    chain.ts            ethers.js v6 on-chain interaction (ERC-1155 / FractionalMarket)
+
+
+────────────────────────────────────────────────────────────────────────────────
+ 4.  DATABASE
+────────────────────────────────────────────────────────────────────────────────
+
+  SQLite (node:sqlite)  Node.js 22.13 built-in — zero install, zero native compile
+  Mode:                 Single-file WAL journal, foreign keys ON, synchronous NORMAL
+  Schema version:       1 (inline migration via ALTER TABLE on startup)
+
+  Tables (28 total):
+    meta                Key/value configuration store
+    parties             Issuers, custodians, trustees, valuers, platforms, tenants
+    assets              Real-estate, digital-gold and bond assets
+    asset_details       JSON blob for type-specific fields only
+    token_series        ERC-1155 series: supply, unit, NAV, scope, on-chain ID
+    evidence            Documents with 8-state status ladder + SHA-256 fingerprint
+    evidence_files      Content-addressed file store (SHA-256 → BLOB)
+    evidence_history    Append-only status change log (trigger-protected)
+    evidence_challenges Open/upheld/dismissed challenges per evidence item
+    claims              Ownership fractions, security interests, liens, leases,
+                        assignments, reserve allocations, coupon rights
+    relationships       Explicit typed edges (BACKED_BY, HELD_BY, CUSTODIED_BY,
+                        ISSUED_BY, SECURED_BY, CLAIMS_RIGHT_TO, EVIDENCED_BY,
+                        DEPENDS_ON, HELD_IN, GUARANTEED_BY, TRUSTEE_FOR)
+    wallets             Investor wallets with KYC status, tier, PAN mask, tINR balance
+    holdings            wallet × token_series → units
+    trades              BUY/SELL records (simulated or on-chain)
+    order_book          Synthetic bid/ask depth
+    scans               Collateral-intelligence scan runs
+    risk_findings       Findings with fingerprint, severity, reviewer workflow
+    scenario_runs       Saved what-if runs (params + input hash + result hash)
+    guardrail_actions   PAUSE/UNPAUSE proposals with on-chain execution support
+    users               Accounts (email, scrypt hash, linked wallet)
+    email_codes         One-time OTP codes (stored only as hash, 10-min expiry)
+    auth_sessions       Session tokens (stored only as SHA-256)
+    reserve_ledger      Platform liquidity reserve (append-only, trigger-protected)
+    payments            Razorpay / demo gateway payments
+    receipts            Trade/payment receipts with SHA-256 proof (append-only)
+    audit_events        Hash-chained append-only audit log (trigger-protected)
+    scans               Intelligence scan metadata
+
+  Append-only tables (UPDATE/DELETE blocked by SQLite BEFORE triggers):
+    reserve_ledger, receipts, audit_events, evidence_history
+
+  ID strategy:          UUIDs generated with crypto.randomUUID() via util.newId()
+  Timestamps:           ISO 8601 TEXT (UTC), stored as TEXT per SQLite convention
+  JSON policy:          JSON only in *_json / facts_json / details_json columns
+                        for genuinely type-specific fields; all FK relationships
+                        are real columns, not hidden inside JSON blobs
+
+
+────────────────────────────────────────────────────────────────────────────────
+ 5.  SMART CONTRACTS (on-chain layer)
+────────────────────────────────────────────────────────────────────────────────
+
+  Solidity 0.8.24       Language
+  OpenZeppelin 5.6      ERC-1155, ERC-20, Ownable, Pausable base contracts
+  Hardhat 2.29          Development, compilation, testing, deployment framework
+  @nomicfoundation/
+  hardhat-toolbox 6     Ethers.js, Chai, Hardhat test helpers bundled
+  ethers.js 6.17        On-chain interaction from Next.js (frontend + server)
+  solc 0.8.24           Standalone Solidity compiler
+
+  Contracts:
+    KYCRegistry         On-chain KYC verification registry (address → tier + expiry)
+    TestINR             ERC-20 test stablecoin (tINR) with faucet
+    NivaraAssetToken    ERC-1155 fractional asset tokens (multi-series, guardian pause)
+    FractionalMarket    On-chain primary + secondary market for ERC-1155 tokens
+
+  Networks supported:
+    Hardhat localhost    Development and CI
+    Polygon Amoy        Public testnet (deploy with --network amoy)
+    Sepolia             Ethereum testnet (deploy with --network sepolia)
+    MetaMask            Browser wallet integration via ethers BrowserProvider
+
+
+────────────────────────────────────────────────────────────────────────────────
+ 6.  RISK & INTELLIGENCE ENGINE
+────────────────────────────────────────────────────────────────────────────────
+
+  Collateral Intelligence Rules (18 deterministic, pure-function rules):
+    R01  Exact collateral reference collision
+    R02  Identical document file (SHA-256) reused across assets
+    R03  Certificate / document number reused
+    R04  Custody / location overlap with time-range check
+    R05  Fuzzy identity: possible same property (address Jaccard + Haversine)
+    R06  Overlapping ownership claims exceeding 100%
+    R07  Undisclosed encumbrance / assignment vs certificate
+    R08  Token supply vs declared backing reconciliation
+    R09  Cross-asset dependency (property token + bond on same parcel)
+    R10  Stale evidence (age > freshness window or past valid_until)
+    R11  Missing required evidence by asset type
+    R12  Delayed or missed bond coupon
+    R13  Issuer / custodian concentration (> 50% threshold)
+    R14  Maturity wall (> 20% face value maturing within 12 months)
+    R15  Real-estate stale valuation (> 365 / > 730 days)        [domain spec]
+    R16  Missing title deed or encumbrance certificate            [domain spec]
+    R17  Digital-gold product-type isolation (same lot, mixed types) [domain spec]
+    R18  Digital-gold reused lot / custody certificate            [domain spec]
+
+  Evidence Health ("Sentinel Evidence Health — prototype"):
+    7 dimensions: identity, backing, custody, freshness,
+                  claim reconciliation, liquidity evidence, legal completeness
+    Formula: score = 100 × Σ(weight × value) / Σ(weight) over evidenced dimensions
+             (OK=1.0, WATCH=0.6, CONCERN=0.2; UNKNOWN excluded, reduces coverage)
+    Weights: identity 0.20, backing 0.20, custody 0.15, freshness 0.10,
+             claims 0.15, liquidity 0.10, legal 0.10
+
+  Adversarial Risk Lab (8 deterministic, saved, replayable scenarios):
+    DUPLICATE_COLLATERAL     Same lot / parcel cited by a new competing series
+    SUPPLY_EXCEEDS_BACKING   Extra tokens minted beyond declared backing
+    STALE_EVIDENCE           Clock moved forward; freshness windows expire
+    CUSTODIAN_OUTAGE         All series dependent on a party traced
+    ORACLE_DEVIATION         Gold price feed deviates or goes stale
+    LIQUIDITY_SHOCK          Holders exit through simulated order book
+    ISSUER_STRESS            Bond mark-down + coupon delay + collateral links
+    PROPERTY_SHOCK           Vacancy + valuation drop + security cover
+
+  Freshness windows (days):
+    VALUATION_REPORT 365 / CUSTODY_STATEMENT 90 / BACKING_STATEMENT 90
+    ASSAY_CERT 365 / ENCUMBRANCE_CERT 180 / RATING_LETTER 365
+    PAYMENT_HISTORY 120 / TRUSTEE_CERT 365 / INSURANCE_CERT 365
+    LEASE_DEED 730
+
+  Dependency Graph:
+    Nodes: asset, parcel, gold-lot, bond, issuer, custodian, vault,
+           trustee, token-series, evidence, claim, wallet/investor
+    Edges: BACKED_BY, HELD_BY, CUSTODIED_BY, ISSUED_BY, SECURED_BY,
+           CLAIMS_RIGHT_TO, EVIDENCED_BY, DEPENDS_ON, HELD_IN
+    Built from live database relationships; BFS incident traversal with
+    per-hop plain-English explanations. Rendered with @xyflow/react (React Flow).
+
+
+────────────────────────────────────────────────────────────────────────────────
+ 7.  ML / AI
+────────────────────────────────────────────────────────────────────────────────
+
+  Random Forest (from scratch — no ML library):
+    60 CART decision trees, Gini impurity splits, bootstrap sampling,
+    random feature subsets per split, majority-vote ensemble.
+    Buy-eligibility inputs: investor age (Aadhaar), risk profile score,
+    KYC tier, asset risk tier, lock-in, open CRITICAL/HIGH alerts,
+    evidence health score, order share of wallet, portfolio concentration,
+    yearly limit utilisation.
+    Training: synthetic orders labelled by expert suitability policy
+    (4% label noise); 98.9% held-out accuracy; refusal precision 99.5%,
+    recall 98.6%.  Model stored in eligibility-model.json.
+    Retrain: npm run ml:eligibility
+
+  Risk Questionnaire Model (riskModel.ts):
+    Logistic-regression-style trained weights for 5-level risk profile.
+    Stored in risk-model.json.  Retrain: npm run ml:train
+
+  Computer Vision — Identity KYC (kyc.ts + faceKyc.ts):
+    @techstark/opencv-js 4.12   WebAssembly build of OpenCV, runs server-side
+    jpeg-js 0.4.4               JPEG decode without native bindings
+    YuNet face detector         OpenCV DNN model (face_detection_yunet)
+    SFace face recogniser       OpenCV DNN model (face_recognition_sface)
+    Levi & Hassner age model    OpenCV DNN age estimation (avoid minor using adult's card)
+    Models downloaded at build time via: npm run models:download
+
+  LLM Adapter (ai.ts):
+    Pluggable provider interface (OpenAI-compatible); falls back to
+    deterministic Markdown templates when no API key is set.
+    AI can explain findings; it cannot invent numbers or modify data.
+
+
+────────────────────────────────────────────────────────────────────────────────
+ 8.  AUTHENTICATION & IDENTITY
+────────────────────────────────────────────────────────────────────────────────
+
+  Password hashing:     Node.js crypto.scrypt  (N=32768, r=8, p=1, 64-byte output)
+  Session tokens:       crypto.randomBytes(32), stored only as SHA-256 in DB
+  Session cookie:       httpOnly, Secure, SameSite=Strict, 30-day expiry
+  Email verification:   6-digit OTP, 10-minute expiry, 5 tries, browser-bound
+  Email providers:      Brevo API, Resend API (fallback: printed to server terminal)
+  Email validation:     RFC format check, disposable-domain blocklist,
+                        MX lookup via Google DNS-over-HTTPS
+  KYC flow:             Aadhaar (Verhoeff check) → OTP (simulated) →
+                        Selfie vs card photo (YuNet + SFace, cosine similarity) →
+                        Age estimate (Levi & Hassner DNN) →
+                        PAN validation → Risk questionnaire
+  Storage:              Only masked Aadhaar, salted hashes, age and scores;
+                        never images, full Aadhaar, name or full DOB
+  Admin passphrase:     Required for attest/reject evidence, resolve challenges,
+                        KYC review, demo reset (env: ADMIN_PASSPHRASE)
+
+
+────────────────────────────────────────────────────────────────────────────────
+ 9.  PAYMENTS
+────────────────────────────────────────────────────────────────────────────────
+
+  Razorpay (test mode)  Payment gateway for tINR top-ups (test keys only)
+  Demo checkout         Built-in simulated payment (no gateway required)
+  Daily sell-back cap:  ₹1,10,000 per investor per 24h from reserve
+  Reserve model:        Platform sets aside 5% of every purchase; 2% spread
+                        retained; buy-backs funded at market value − 2%
+  Receipts:             SHA-256 over all printed fields; hash written into
+                        the hash-chained audit log; append-only in DB
+
+
+────────────────────────────────────────────────────────────────────────────────
+ 10. AUDIT & INTEGRITY
+────────────────────────────────────────────────────────────────────────────────
+
+  Audit log:            Append-only (BEFORE UPDATE/DELETE triggers abort)
+  Hash chain:           Each audit row hashes its own payload + previous row hash
+                        → tamper-evident chain verified on the /audit page
+  Evidence history:     Append-only status-change log per evidence item
+  Scan determinism:     Rules are pure functions of snapshot + as-of date;
+                        scans store input hash; scenarios store input + result hash
+  File integrity:       SHA-256 fingerprinting; "Verify hash" re-hashes stored file
+  Receipt integrity:    SHA-256 over payload; stored in audit chain
+
+
+────────────────────────────────────────────────────────────────────────────────
+ 11. VALIDATION & SAFETY
+────────────────────────────────────────────────────────────────────────────────
+
+  Zod 4                 Schema validation on every API endpoint (request + params)
+  Truth rules (engine): POTENTIAL CONFLICT, POSSIBLE MATCH, UNKNOWN — never "fraud"
+  Missing-data policy:  Missing evidence reduces coverage; never counted as safe
+  Unit mixing guard:    Grams, fractions, INR face never cross-converted
+  Product isolation:    APP_DIGITAL_GOLD, GOLD_ETF, EGR, VAULTED_TOKENISED_GOLD
+                        kept as distinct product types throughout
+  Address similarity:   Explicitly NOT proof of same legal property (R05)
+  Uploads:              PDF/PNG/JPEG/TXT/JSON/CSV allow-list; 5 MB cap;
+                        sanitised filenames; served as attachments (no execute)
+  Rate limits:          sign-in, payments, AI explain, faucet (in-process counters)
+  Input sanitisation:   Free text stripped of control characters
+
+
+────────────────────────────────────────────────────────────────────────────────
+ 12. BUILD & TOOLING
+────────────────────────────────────────────────────────────────────────────────
+
+  TypeScript 5.9        Strict compiler; typecheck: tsc --noEmit
+  tsx 4.23              TypeScript execution for scripts (tools.ts, training)
+  Vitest 5.0            Unit tests (nivara.test.ts); run: npm test
+  Hardhat 2.29          Contract compile, test, deploy
+  @types/node 26        Node.js type definitions
+  @types/react 19       React type definitions
+
+  Scripts (npm run ...):
+    dev               Next.js dev server on :3000
+    build             Production Next.js build
+    start             Production server on :3000
+    typecheck         TypeScript type check (no emit)
+    test              Vitest unit tests
+    db:reset          Archive DB and reseed
+    models:download   Download OpenCV DNN model files
+    ml:train          Retrain risk-questionnaire model
+    ml:eligibility    Retrain random-forest eligibility model
+    lint              Alias for typecheck
+
+
+────────────────────────────────────────────────────────────────────────────────
+ 13. KEY DEPENDENCIES — FULL LIST
+────────────────────────────────────────────────────────────────────────────────
+
+  App (production):
+    next                  ^15.5.28
+    react                 ^19.3.1
+    react-dom             ^19.3.1
+    @xyflow/react         ^12.12.0     dependency graph canvas
+    @techstark/opencv-js  ^4.12.0      face detection/recognition/age (WASM)
+    jpeg-js               ^0.4.4       JPEG decode (server-side)
+    ethers                ^6.17.0      on-chain interaction
+    zod                   ^4.6.7       API input validation
+
+  App (dev):
+    typescript            ^5.9.3
+    tsx                   ^4.23.15
+    vitest                ^5.0.5
+    tailwindcss           ^3.4.19
+    postcss               ^8.5.32
+    autoprefixer          ^10.6.2
+    @types/node           ^26.6.6
+    @types/react          ^19.3.0
+    @types/react-dom      ^19.3.0
+
+  Contracts (dev):
+    hardhat               ^2.29.1
+    @nomicfoundation/hardhat-toolbox  ^6.1.2
+    @openzeppelin/contracts           ^5.6.1
+    solc                  ^0.8.24
+    dotenv                ^18.0.9
+
+  Node built-ins used (no npm install needed):
+    node:sqlite           SQLite (Node >= 22.13)
+    node:crypto           randomUUID, randomBytes, scrypt, createHash
+    node:fs, node:path    File I/O
+
+
+────────────────────────────────────────────────────────────────────────────────
+ 14. ENVIRONMENT VARIABLES
+────────────────────────────────────────────────────────────────────────────────
+
+  app/.env.example  →  copy to app/.env.local
+
+  NIVARA_DATA_DIR         Data directory (default: app/data/)
+  NIVARA_DB_FILE          DB filename (default: nivara.db)
+  ADMIN_PASSPHRASE        Admin-only actions gate (change from "nivara-admin")
+  KYC_HASH_SALT           Salt for Aadhaar / PAN hashing (change in production)
+  SESSION_SECRET          Signing secret for session cookies
+  BREVO_API_KEY           Brevo transactional email API key (or use Resend)
+  RESEND_API_KEY          Resend transactional email API key
+  MAIL_FROM               From address for OTP emails
+  OPENAI_API_KEY          LLM explain feature (optional; uses templates if unset)
+  OPENAI_BASE_URL         Custom LLM endpoint (optional)
+  RAZORPAY_KEY_ID         Razorpay test key (optional; uses demo checkout if unset)
+  RAZORPAY_KEY_SECRET     Razorpay test secret
+  NEXT_PUBLIC_RAZORPAY_KEY_ID   Razorpay publishable key (frontend)
+  KICKBOX_API_KEY         Email domain validation (optional)
+
+  contracts/.env.example  →  copy to contracts/.env
+
+  PRIVATE_KEY             Deployer wallet private key (testnet only)
+  AMOY_RPC_URL            Polygon Amoy RPC endpoint
+  SEPOLIA_RPC_URL         Ethereum Sepolia RPC endpoint
+  POLYGONSCAN_API_KEY     Contract verification on Polygonscan (optional)
+  ETHERSCAN_API_KEY       Contract verification on Etherscan (optional)
+
+
+────────────────────────────────────────────────────────────────────────────────
+ 15. ARCHITECTURE PRINCIPLES
+────────────────────────────────────────────────────────────────────────────────
+
+  Determinism         Rules are pure functions of snapshot + as-of date.
+                      Scans store an input hash; scenarios store input +
+                      result hash and can be replayed identically.
+
+  Truth language      A match = POTENTIAL CONFLICT for human review.
+                      Fuzzy = POSSIBLE MATCH. Missing evidence = UNKNOWN.
+                      A SHA-256 proves file identity, not file truth.
+                      No finding title ever says "fraud".
+
+  Missing data        UNKNOWN: never counted as safe; always reduces coverage
+                      and increases uncertainty in the health score.
+
+  No unit mixing      Grams, ownership fractions, INR face value are never
+                      cross-converted or aggregated across different units.
+
+  JSON policy         JSON only for genuinely type-specific fields
+                      (facts_json, details_json). All FK relationships
+                      live in real relational columns.
+
+  Zero native deps    SQLite via node:sqlite built-in; OpenCV via WASM;
+                      no C/C++ compile on install → works on Win/Mac/Linux.
+
+  Append-only audit   DB triggers make audit_events, evidence_history,
+                      reserve_ledger and receipts physically immutable.
+
+  Portability         Schema is plain SQL; ports to Postgres with minimal changes.
+                      All business logic is TypeScript, not DB-specific procedures.
+
+
+================================================================================
+  END OF TECH STACK
+  Generated: 2026-10-31
+  Project: Nivara — Hackathon Prototype (Problem Statement 3.5)
+================================================================================
+

@@ -1,0 +1,614 @@
+================================================================================
+  NIVARA — RELATIONAL DATA MODEL
+  All records are DEMO / SYNTHETIC unless explicitly noted otherwise.
+================================================================================
+
+Every table uses:
+  id           TEXT PRIMARY KEY  — UUID (crypto.randomUUID)
+  created_at   TEXT NOT NULL     — ISO 8601 UTC timestamp
+  is_synthetic INTEGER DEFAULT 1 — 1 = synthetic/demo record, 0 = real data
+
+JSON is ONLY used for genuinely type-specific fields (facts_json, details_json).
+All core relationships are real foreign-key columns, not hidden inside JSON.
+
+────────────────────────────────────────────────────────────────────────────────
+ MODEL 1 — Party
+ Represents any named participant: issuer, custodian, trustee, valuer, etc.
+────────────────────────────────────────────────────────────────────────────────
+
+Table: parties
+
+  id           TEXT PRIMARY KEY                     UUID
+  name         TEXT NOT NULL                        Display name
+  kind         TEXT NOT NULL                        Enum:
+                 ISSUER | CUSTODIAN | TRUSTEE | VALUER | AUDITOR |
+                 RATING_AGENCY | GUARANTOR | PLATFORM | TENANT | OWNER
+  details_json TEXT NOT NULL DEFAULT '{}'           Type-specific extras only
+                                                    (e.g. vault list for CUSTODIAN)
+  is_synthetic INTEGER NOT NULL DEFAULT 1
+  created_at   TEXT NOT NULL
+
+Note: Issuer and Custodian are sub-types of Party differentiated by `kind`.
+      No separate Issuer or Custodian tables needed — the kind column is the
+      discriminator. All FK references use party_id + a CHECK on kind enforced
+      at the application layer.
+
+
+────────────────────────────────────────────────────────────────────────────────
+ MODEL 2 — Asset
+ The real-world collateral behind one or more token series.
+────────────────────────────────────────────────────────────────────────────────
+
+Table: assets
+
+  id                TEXT PRIMARY KEY                UUID
+  type              TEXT NOT NULL                   REAL_ESTATE | DIGITAL_GOLD | BOND
+  name              TEXT NOT NULL
+  issuer_id         TEXT NOT NULL → parties(id)     Issuer party
+  platform_id       TEXT         → parties(id)      Marketplace / platform (PLATFORM kind)
+  custodian_id      TEXT         → parties(id)      Custodian (CUSTODIAN kind); NULL for RE
+  trustee_id        TEXT         → parties(id)      Trustee (TRUSTEE kind); bonds only
+  primary_ref_type  TEXT NOT NULL                   PARCEL | GOLD_LOT | BOND | ...
+  primary_ref_raw   TEXT NOT NULL                   Identifier as submitted
+  primary_ref_norm  TEXT NOT NULL                   Normalised (upper, strip punctuation)
+  rights_summary    TEXT NOT NULL                   Plain-language description of token rights
+  status            TEXT NOT NULL DEFAULT 'ACTIVE'  ACTIVE | SUSPENDED | REDEEMED
+  is_synthetic      INTEGER NOT NULL DEFAULT 1
+  created_at        TEXT NOT NULL
+
+INDEX: idx_assets_ref ON assets(primary_ref_norm)  — collision detection
+
+Model 3 — AssetDetails (type-specific fields)
+
+Table: asset_details
+
+  asset_id     TEXT PRIMARY KEY → assets(id) ON DELETE CASCADE
+
+  -- Real estate extras (stored as JSON):
+  --   property_id, address, lat, lon, rera_ref, owner_entity, legal_structure,
+  --   area_sqft, occupancy, rent_monthly_inr, lease_expiry
+
+  -- Digital gold extras:
+  --   product_type (APP_DIGITAL_GOLD | VAULTED_TOKENISED_GOLD | GOLD_ETF |
+  --                 ELECTRONIC_GOLD_RECEIPT),
+  --   operator, lot_id, bar_ids[], purity, vault, allocation_status,
+  --   demo_price_per_gram_inr, redemption
+
+  -- Bond extras:
+  --   isin_or_demo_id, series, face_value_inr, issue_size_inr, coupon_pct,
+  --   frequency, maturity, seniority, secured, collateral_ref, rating, rating_date
+
+  details_json TEXT NOT NULL                        Type-specific fields ONLY
+
+
+────────────────────────────────────────────────────────────────────────────────
+ MODEL 4 — TokenSeries
+ An ERC-1155 token series backed by one asset (or a scoped portion of it).
+────────────────────────────────────────────────────────────────────────────────
+
+Table: token_series
+
+  id                   TEXT PRIMARY KEY              UUID
+  asset_id             TEXT NOT NULL → assets(id) ON DELETE CASCADE
+  issuer_id            TEXT NOT NULL → parties(id)
+  platform_id          TEXT NOT NULL → parties(id)
+  name                 TEXT NOT NULL                 e.g. "Kanak Gold Pool A"
+  symbol               TEXT NOT NULL                 e.g. "KGA"
+  standard             TEXT NOT NULL DEFAULT 'ERC-1155'
+  collateral_ref_type  TEXT NOT NULL                 PARCEL | GOLD_LOT | BOND
+  collateral_ref_raw   TEXT NOT NULL
+  collateral_ref_norm  TEXT NOT NULL
+  total_supply         REAL NOT NULL                 Token count
+  unit_size            REAL NOT NULL                 Per-token entitlement (fraction / grams / face)
+  unit                 TEXT NOT NULL                 OWNERSHIP_FRACTION | g | INR_FACE
+  nav_per_unit_inr     REAL NOT NULL                 Net asset value per token
+  backing_scope        TEXT                          Operator/pool scope for reconciliation
+  onchain_series_id    INTEGER                       ERC-1155 series ID on-chain
+  status               TEXT NOT NULL DEFAULT 'ACTIVE'  ACTIVE | PAUSED | REDEEMED
+  listed_on_marketplace INTEGER NOT NULL DEFAULT 0   Boolean
+  origin               TEXT NOT NULL DEFAULT 'SEED'  SEED | LAB | ONCHAIN
+  is_synthetic         INTEGER NOT NULL DEFAULT 1
+  created_at           TEXT NOT NULL
+
+INDEX: idx_series_ref ON token_series(collateral_ref_norm)
+
+
+────────────────────────────────────────────────────────────────────────────────
+ MODEL 5 — Evidence
+ A document or attestation submitted as proof for an asset.
+────────────────────────────────────────────────────────────────────────────────
+
+Table: evidence
+
+  id               TEXT PRIMARY KEY                  UUID
+  asset_id         TEXT → assets(id) ON DELETE CASCADE
+  token_series_id  TEXT → token_series(id) ON DELETE CASCADE
+  kind             TEXT NOT NULL                     TITLE_DEED | ENCUMBRANCE_CERT |
+                                                     VALUATION_REPORT | OFFERING_DOC |
+                                                     LEASE_DEED | CUSTODY_STATEMENT |
+                                                     ASSAY_CERT | INSURANCE_CERT |
+                                                     REDEMPTION_TERMS | OFFER_DOC |
+                                                     TRUSTEE_CERT | RATING_LETTER |
+                                                     PAYMENT_HISTORY | BACKING_STATEMENT | OTHER
+  title            TEXT NOT NULL
+  source_type      TEXT NOT NULL                     ISSUER | CUSTODIAN | TRUSTEE | VALUER |
+                                                     AUDITOR | RATING_AGENCY | REGISTRY_EXTRACT | OTHER
+  source_party_id  TEXT → parties(id)                The party that issued the document
+  submitter        TEXT NOT NULL                     Free text: who uploaded it
+  doc_number       TEXT                              Certificate / document number (raw)
+  doc_number_norm  TEXT                              Normalised doc number (collision detection)
+  file_name        TEXT                              Uploaded file name (sanitised)
+  mime_type        TEXT
+  size_bytes       INTEGER
+  sha256           TEXT                              SHA-256 of file content (content-addressed)
+  issued_at        TEXT                              ISO 8601 date the document was issued
+  observed_at      TEXT                              ISO 8601 date Nivara saw / recorded it
+  valid_from       TEXT                              Start of document validity
+  valid_until      TEXT                              Expiry date (freshness enforced by engine)
+  scope            TEXT                              Pool / operator scope restriction
+  status           TEXT NOT NULL                     NOT_PROVIDED | ISSUER_SUBMITTED |
+                                                     HASH_CHECKED | SOURCE_CHECKED |
+                                                     INDEPENDENTLY_ATTESTED | STALE |
+                                                     DISPUTED | REJECTED
+  facts_json       TEXT NOT NULL DEFAULT '{}'        Document-specific extracted facts:
+                                                     RE: { owner, parcel, encumbrances[], value_inr, ... }
+                                                     Gold: { lot_ref, reserve_grams, purity, vault, ... }
+                                                     Bond: { payments[], rating, ... }
+  notes            TEXT
+  is_synthetic     INTEGER NOT NULL DEFAULT 1
+  created_at       TEXT NOT NULL
+
+INDEXES: idx_evidence_sha ON evidence(sha256)
+         idx_evidence_asset ON evidence(asset_id)
+
+Related table: evidence_files (content-addressed file store)
+
+  sha256     TEXT PRIMARY KEY     SHA-256 (links to evidence.sha256)
+  content    BLOB NOT NULL        Raw file bytes
+  size_bytes INTEGER NOT NULL
+  created_at TEXT NOT NULL
+
+Related table: evidence_history (append-only; UPDATE/DELETE trigger blocks)
+
+  id           TEXT PRIMARY KEY   UUID
+  evidence_id  TEXT NOT NULL → evidence(id) ON DELETE CASCADE
+  from_status  TEXT               Previous status (NULL for first transition)
+  to_status    TEXT NOT NULL
+  actor        TEXT NOT NULL      Reviewer name / system
+  reason       TEXT NOT NULL
+  at           TEXT NOT NULL      ISO 8601 timestamp
+
+
+────────────────────────────────────────────────────────────────────────────────
+ MODEL 6 — EvidenceChallenge
+ A formal objection to the validity of an evidence record.
+────────────────────────────────────────────────────────────────────────────────
+
+Table: evidence_challenges
+
+  id           TEXT PRIMARY KEY   UUID
+  evidence_id  TEXT NOT NULL → evidence(id) ON DELETE CASCADE
+  raised_by    TEXT NOT NULL      Name / role of the challenger
+  reason       TEXT NOT NULL      Min 10 chars
+  status       TEXT NOT NULL DEFAULT 'OPEN'   OPEN | UPHELD | DISMISSED
+  resolution   TEXT               Admin resolution note
+  created_at   TEXT NOT NULL
+  resolved_at  TEXT               NULL while open
+
+
+────────────────────────────────────────────────────────────────────────────────
+ MODEL 7 — Claim
+ A legal or contractual claim on a collateral reference.
+────────────────────────────────────────────────────────────────────────────────
+
+Table: claims
+
+  id               TEXT PRIMARY KEY                  UUID
+  asset_id         TEXT → assets(id) ON DELETE CASCADE
+  token_series_id  TEXT → token_series(id) ON DELETE CASCADE
+  claimant         TEXT NOT NULL                     Free text: "KGA token holders"
+  legal_entity     TEXT NOT NULL                     SPV / LLP / company name
+  claim_type       TEXT NOT NULL                     OWNERSHIP_FRACTION | SECURITY_INTEREST |
+                                                     LIEN | LEASE | ASSIGNMENT |
+                                                     RESERVE_ALLOCATION | COUPON_RIGHT
+  priority         INTEGER NOT NULL DEFAULT 1        Priority in enforcement (1 = highest)
+  ref_type         TEXT NOT NULL                     PARCEL | GOLD_LOT | BOND | RECEIVABLES_POOL
+  ref_raw          TEXT NOT NULL                     Reference as submitted
+  ref_norm         TEXT NOT NULL                     Normalised reference
+  quantity         REAL                              Amount (NULL for OWNERSHIP_FRACTION = 100%)
+  unit             TEXT                              FRACTION | g | INR_FACE | NULL
+  custodian_id     TEXT → parties(id)                For RESERVE_ALLOCATION claims
+  vault            TEXT                              Vault identifier for gold claims
+  effective_from   TEXT NOT NULL                     ISO 8601 date claim began
+  effective_to     TEXT                              NULL = open-ended
+  status           TEXT NOT NULL DEFAULT 'ACTIVE'    ACTIVE | RELEASED
+  origin           TEXT NOT NULL DEFAULT 'SEED'
+  is_synthetic     INTEGER NOT NULL DEFAULT 1
+  created_at       TEXT NOT NULL
+
+INDEX: idx_claims_ref ON claims(ref_norm)
+
+
+────────────────────────────────────────────────────────────────────────────────
+ MODEL 8 — Relationship
+ Explicit typed directed edges between any two entities.
+ Complements FK columns for graph traversal without JOIN chains.
+────────────────────────────────────────────────────────────────────────────────
+
+Table: relationships
+
+  id        TEXT PRIMARY KEY   UUID
+  from_kind TEXT NOT NULL       asset | series | evidence | claim | party |
+                                wallet | reference
+  from_id   TEXT NOT NULL       UUID of the source entity
+  to_kind   TEXT NOT NULL       (same enum as from_kind)
+  to_id     TEXT NOT NULL       UUID of the target entity
+  rel_type  TEXT NOT NULL       BACKED_BY | HELD_BY | CUSTODIED_BY | ISSUED_BY |
+                                SECURED_BY | CLAIMS_RIGHT_TO | EVIDENCED_BY |
+                                DEPENDS_ON | HELD_IN | GUARANTEED_BY | TRUSTEE_FOR
+  source    TEXT NOT NULL       "seed" | "scan" | "manual" — provenance of the edge
+  created_at TEXT NOT NULL
+
+
+────────────────────────────────────────────────────────────────────────────────
+ MODEL 9 — Holding
+ Investor position: how many tokens of a series a wallet holds.
+────────────────────────────────────────────────────────────────────────────────
+
+Table: holdings
+
+  id               TEXT PRIMARY KEY   UUID
+  wallet_id        TEXT NOT NULL → wallets(id) ON DELETE CASCADE
+  token_series_id  TEXT NOT NULL → token_series(id) ON DELETE CASCADE
+  units            REAL NOT NULL
+  UNIQUE (wallet_id, token_series_id)
+
+Related (wallet):
+
+Table: wallets
+
+  id           TEXT PRIMARY KEY
+  label        TEXT NOT NULL       e.g. "Asha's wallet"
+  address      TEXT NOT NULL UNIQUE  Ethereum address (0x...)
+  kyc_status   TEXT NOT NULL DEFAULT 'NONE'   NONE | VERIFIED | REJECTED | FROZEN
+  kyc_tier     TEXT                BASIC | FULL
+  kyc_hash     TEXT                Salted hash of verified identity
+  kyc_expiry   TEXT
+  pan_masked   TEXT                Masked PAN (e.g. ABCDE1234F → ABCDE****F)
+  risk_score   INTEGER             1–5 risk profile
+  tinr_balance REAL NOT NULL DEFAULT 0
+  is_synthetic INTEGER NOT NULL DEFAULT 1
+  created_at   TEXT NOT NULL
+
+
+────────────────────────────────────────────────────────────────────────────────
+ MODEL 10 — RiskFinding
+ A collateral intelligence finding produced by a scan run.
+────────────────────────────────────────────────────────────────────────────────
+
+Table: risk_findings
+
+  id                   TEXT PRIMARY KEY   UUID
+  fingerprint          TEXT NOT NULL UNIQUE  Deterministic hash of (rule_id, affected IDs)
+  rule_id              TEXT NOT NULL         e.g. "R01_REFERENCE_COLLISION"
+  category             TEXT NOT NULL         COLLATERAL | EVIDENCE | CUSTODY | IDENTITY |
+                                             CLAIMS | BACKING | DEPENDENCY | FRESHNESS |
+                                             COVERAGE | BOND | CONCENTRATION
+  severity             TEXT NOT NULL         CRITICAL | HIGH | MEDIUM | LOW | INFO
+  confidence           REAL NOT NULL         0.0–1.0  (certainty the condition holds)
+  match_kind           TEXT NOT NULL         EXACT | POSSIBLE | CALCULATED | COVERAGE_GAP
+  title                TEXT NOT NULL         One-line description (never says "fraud")
+  matched_fields_json  TEXT NOT NULL         [{field, values:[{entity,entityId,value}], note}]
+  evidence_ids_json    TEXT NOT NULL         UUIDs of supporting evidence
+  affected_json        TEXT NOT NULL         [{kind,id,label}] — assets, series, parties, etc.
+  calculation_json     TEXT                  Formula + inputs + computed values
+  input_snapshot_json  TEXT NOT NULL         {scan_id, as_of, input_hash, rule}
+  explanation          TEXT NOT NULL         Plain-English cause and significance
+  limitations          TEXT NOT NULL         What the rule cannot determine
+  next_action          TEXT NOT NULL         Recommended human step
+  reviewer_status      TEXT NOT NULL DEFAULT 'OPEN'
+                                             OPEN | ACKNOWLEDGED | CONFIRMED_ISSUE |
+                                             FALSE_POSITIVE | RESOLVED
+  reviewer_note        TEXT
+  first_seen_scan_id   TEXT NOT NULL → scans(id)
+  last_seen_scan_id    TEXT NOT NULL → scans(id)
+  created_at           TEXT NOT NULL
+  updated_at           TEXT NOT NULL
+
+Related:
+
+Table: scans (one row per intelligence scan run)
+
+  id             TEXT PRIMARY KEY   UUID
+  as_of          TEXT NOT NULL       YYYY-MM-DD
+  input_hash     TEXT NOT NULL       SHA-256 of the full snapshot
+  rules_json     TEXT NOT NULL       ["R01", "R02", ...]
+  findings_count INTEGER NOT NULL
+  started_at     TEXT NOT NULL
+  finished_at    TEXT NOT NULL
+
+
+────────────────────────────────────────────────────────────────────────────────
+ MODEL 11 — ScenarioRun
+ A saved adversarial what-if scenario run. Deterministic and replayable.
+────────────────────────────────────────────────────────────────────────────────
+
+Table: scenario_runs
+
+  id             TEXT PRIMARY KEY   UUID
+  scenario_type  TEXT NOT NULL       DUPLICATE_COLLATERAL | SUPPLY_EXCEEDS_BACKING |
+                                     STALE_EVIDENCE | CUSTODIAN_OUTAGE |
+                                     ORACLE_DEVIATION | LIQUIDITY_SHOCK |
+                                     ISSUER_STRESS | PROPERTY_SHOCK
+  params_json    TEXT NOT NULL       Input parameters (user-supplied numbers)
+  input_hash     TEXT NOT NULL       SHA-256 of (params + snapshot) — enables replay
+  result_hash    TEXT NOT NULL       SHA-256 of result — proves result did not change
+  result_json    TEXT NOT NULL       Full result: assumptions, impact, triggered rules,
+                                     affected, severity, confidence, mitigations
+  actor          TEXT NOT NULL       Who ran it
+  created_at     TEXT NOT NULL
+
+
+────────────────────────────────────────────────────────────────────────────────
+ MODEL 12 — GuardrailAction
+ A PAUSE / UNPAUSE proposal for a token series (simulated or on-chain).
+────────────────────────────────────────────────────────────────────────────────
+
+Table: guardrail_actions
+
+  id               TEXT PRIMARY KEY   UUID
+  finding_id       TEXT → risk_findings(id) ON DELETE SET NULL
+  token_series_id  TEXT NOT NULL → token_series(id) ON DELETE CASCADE
+  action           TEXT NOT NULL       PAUSE_SERIES | UNPAUSE_SERIES
+  reason           TEXT NOT NULL
+  proposed_by      TEXT NOT NULL       Analyst name
+  status           TEXT NOT NULL       PROPOSED | REJECTED |
+                                       EXECUTED_SIMULATED | EXECUTED_ONCHAIN
+  decided_by       TEXT                Admin who approved/rejected
+  decision_note    TEXT
+  mode             TEXT                SIMULATED | ONCHAIN
+  tx_hash          TEXT                On-chain tx hash (if executed)
+  chain_id         INTEGER             EVM chain ID
+  contract_address TEXT                NivaraAssetToken address
+  created_at       TEXT NOT NULL
+  decided_at       TEXT
+
+
+────────────────────────────────────────────────────────────────────────────────
+ MODEL 13 — AuditEvent
+ Append-only, hash-chained record of every system action.
+────────────────────────────────────────────────────────────────────────────────
+
+Table: audit_events
+
+  seq            INTEGER PRIMARY KEY AUTOINCREMENT   Monotonic sequence
+  id             TEXT NOT NULL UNIQUE                UUID
+  at             TEXT NOT NULL                       ISO 8601 UTC timestamp
+  actor          TEXT NOT NULL                       System / user name
+  action         TEXT NOT NULL                       e.g. RISK_SCAN_COMPLETED,
+                                                     EVIDENCE_REVIEW, TRADE_EXECUTED, ...
+  entity_type    TEXT NOT NULL                       asset | series | evidence | scan | trade | ...
+  entity_id      TEXT NOT NULL
+  details_json   TEXT NOT NULL DEFAULT '{}'
+  prev_hash      TEXT                                SHA-256 of previous row (hash chain)
+  row_hash       TEXT                                SHA-256 of this row's content
+
+TRIGGERS: BEFORE UPDATE and BEFORE DELETE → RAISE(ABORT) — physically append-only.
+
+Chain verification: each row hashes (id, at, actor, action, entity_type, entity_id,
+details_json, prev_hash) → row_hash. Chain is verified on the /audit page.
+
+
+────────────────────────────────────────────────────────────────────────────────
+ SEED DATA — REQUIRED SCENARIOS (all SYNTHETIC / DEMO)
+────────────────────────────────────────────────────────────────────────────────
+
+Every synthetic record has is_synthetic = 1 and "(DEMO)" in its name.
+
+── PARTIES (minimum) ──────────────────────────────────────────────────────────
+
+Issuers (≥ 2):
+  p_aravali     Aravali Realty Tokens Pvt Ltd (DEMO)        ISSUER
+  p_lakecity    Lakecity Estates LLP (DEMO)                 ISSUER   ← 2nd issuer
+  p_kanak       Kanak Digital Gold Ltd (DEMO)               ISSUER
+  p_swarna      SwarnaChain Labs Pvt Ltd (DEMO)             ISSUER
+  p_ratna       Ratna Bullion Services Pvt Ltd (DEMO)       ISSUER
+  p_pinkcity    Pink City Housing Finance Ltd (DEMO)        ISSUER
+  p_thar        Thar Infra Finance Ltd (DEMO)               ISSUER
+
+Custodians (≥ 2):
+  p_svi         Secure Vaults India Pvt Ltd (DEMO)          CUSTODIAN  vault: SVI-Jaipur-V2
+  p_bbc         Bharat Bullion Custody Ltd (DEMO)           CUSTODIAN  vault: BBC-Mumbai-V1
+  p_depo        Demo Securities Depository (DEMO)           CUSTODIAN  (bonds)
+
+Others:
+  p_meridian    Meridian Trusteeship Services (DEMO)        TRUSTEE
+  p_raomehta    Rao & Mehta Valuers (DEMO)                 VALUER
+  p_assay       Demo Assay & Hallmarking Lab (DEMO)         AUDITOR
+  p_rating      Demo Ratings Agency (DEMO)                  RATING_AGENCY
+  p_platform    Nivara Demo Marketplace                     PLATFORM
+  p_brickbyte   BrickByte Fractions (DEMO platform)         PLATFORM
+  p_tenant      Demo Tenant Co (DEMO)                       TENANT
+
+── REAL ESTATE (3 examples) ───────────────────────────────────────────────────
+
+a_re1  "Jaipur Office Unit A, Malviya Nagar (DEMO)"
+  Scenario: CLEAN
+  ref: RJ-JPR-MALVIYANAGAR-1142-A (PARCEL)
+  issuer: p_aravali  |  platform: p_platform
+  details: property_id=PROP-JPR-0001, address=..., lat/lon, rera_ref, owner_entity,
+           legal_structure=SPV shares, area_sqft=1800, occupancy=LEASED,
+           rent_monthly_inr=135000, lease_expiry=2028-03-31
+  Evidence (all present, fresh):
+    TITLE_DEED (SOURCE_CHECKED), ENCUMBRANCE_CERT (HASH_CHECKED, encumbrances=[]),
+    VALUATION_REPORT (INDEPENDENTLY_ATTESTED, value_inr=25000000, 2026-08-20),
+    OFFERING_DOC (ISSUER_SUBMITTED), LEASE_DEED (HASH_CHECKED)
+  Claims: OWNERSHIP_FRACTION (qty=1.0, from 2025-04-01), LEASE (Demo Tenant)
+  Series: ts_re1 "JOFA" — 10,000 tokens × 0.0001 OWNERSHIP_FRACTION = 1.0
+  Findings expected: none (clean baseline)
+
+a_re2 / a_re2b  "Fateh Sagar Lakeview Villa 7 / Lake Villa 7 (DEMO)"
+  Scenario: OVERLAPPING CLAIM — same parcel, two issuers, two platforms
+  ref a_re2: RJ-UDR-FATEHSAGAR-0907  (p_aravali on p_platform)
+  ref a_re2b: "RJ UDR FATEHSAGAR 0907" (p_lakecity on p_brickbyte)
+    → same parcel after normalisation; triggers R01 (CRITICAL)
+  a_re2b claim: 60% OWNERSHIP_FRACTION; a_re2 claim: 100% OWNERSHIP_FRACTION
+    → combined = 160% → triggers R06 (CRITICAL)
+  Bond a_b2 has SECURITY_INTEREST on RJ-UDR-FATEHSAGAR-0907 → triggers R09
+  a_re2 ENCUMBRANCE_CERT (2025-05-20, encumbrances=[]) predates bond (2025-11-01)
+    → triggers R07 (HIGH — certificate predates the charge)
+  Series: ts_re2 "UDV7" on p_platform; ts_re2b "LV7" on p_brickbyte
+    → 2 series referencing same collateral (R01)
+
+a_re3  "Kota Retail Shop 12, Gumanpura (DEMO)"
+  Scenario: STALE VALUATION
+  ref: RJ-KOT-GUMANPURA-012 (PARCEL)
+  issuer: p_aravali  |  platform: p_platform
+  Evidence:
+    TITLE_DEED (SOURCE_CHECKED, 2016), ENCUMBRANCE_CERT (HASH_CHECKED, 2026),
+    VALUATION_REPORT (HASH_CHECKED, value=4800000, issued=2024-06-15,
+                      valid_until=2025-06-14)  ← EXPIRED valid_until → R10 STALE
+    OFFERING_DOC (ISSUER_SUBMITTED)
+  Findings expected: R10 STALE (valuation past valid_until) + R15 (>365 days old)
+
+── DIGITAL GOLD (3 examples) ──────────────────────────────────────────────────
+
+a_g1  "Kanak Digital Gold — Pool A (DEMO)"
+  Scenario: CLEAN with full evidence
+  product_type: APP_DIGITAL_GOLD
+  ref: GL-2026-0001 (GOLD_LOT)  |  custodian: p_svi  |  vault: SVI-Jaipur-V2
+  Evidence:
+    CUSTODY_STATEMENT (INDEPENDENTLY_ATTESTED, reserve_grams=10000, 2026-10-15,
+                       scope=KANAK-POOL-A, validUntil=2027-01-13, bar_count=10)
+    ASSAY_CERT (HASH_CHECKED, purity=999.9, 2026-07-02)
+    INSURANCE_CERT (HASH_CHECKED, 2026-04-01, validUntil=2027-03-31)
+    REDEMPTION_TERMS (ISSUER_SUBMITTED)
+  Series: ts_g1 "KGA" — 900,000 tokens × 0.01g = 9,000g claimed
+  Claim: RESERVE_ALLOCATION 9,000g  (< 10,000g reserve → OK)
+  Findings expected: none on its own (clean baseline)
+
+a_g2 + a_g3  "SwarnaChain Vaulted Gold / Ratna eGold Savings (DEMO)"
+  Scenario: RESERVE SHORTFALL + REUSED LOT/CERTIFICATE
+  a_g2: product_type=VAULTED_TOKENISED_GOLD  |  ref: BBC-LOT-5520
+  a_g3: product_type=APP_DIGITAL_GOLD         |  ref: "BBC LOT 5520"
+    → same lot after normalisation (BBC-LOT-5520)
+    → triggers R01 (HIGH — same lot, 2 series from 2 operators)
+  Custody: p_bbc vault BBC-Mumbai-V1
+  a_g2 evidence: BBC-CS-2026-10-5520  reserve_grams=4000  (series = 4600g claimed)
+    → triggers R08 SHORTFALL (4600 > 4000, difference=600g, 15%)
+  a_g3 evidence: same docNo "BBC-CS-2026-10-5520" for a different operator
+    → triggers R18 DG_REUSED_LOT_CERTIFICATE (HIGH)
+  a_g2 + a_g3 claims: both RESERVE_ALLOCATION on BBC-LOT-5520 with overlapping dates
+    → triggers R04 CUSTODY_OVERLAP (CRITICAL, total allocated > declared reserve)
+  Findings expected: R01, R04 (CRITICAL), R08 SHORTFALL (HIGH), R18 (HIGH)
+
+── BONDS (3 examples) ─────────────────────────────────────────────────────────
+
+a_b1  "Pink City Housing Finance 8.90% 2029 Secured NCD (DEMO)"
+  Scenario: CLEAN — distinct issuer, no shared collateral, payments on time
+  issuer: p_pinkcity  |  trustee: p_meridian  |  custodian: p_depo
+  ref: DEMOIN0PCHF29 (BOND)  |  collateral: RECV-POOL-PCHF-01 (receivables)
+  rating: AA (DEMO), 2026-05-12
+  Evidence: OFFER_DOC, TRUSTEE_CERT, RATING_LETTER, PAYMENT_HISTORY (all ON_TIME),
+            BACKING_STATEMENT
+  Series: ts_b1 "PCHF29" — 20,000 tokens × ₹1,000 face = ₹2 Cr
+  Claim: SECURITY_INTEREST on RECV-POOL-PCHF-01 (trustee)
+  Findings expected: none (clean baseline)
+
+a_b2 + a_b3  "Thar Infra Finance — 2 NCDs (DEMO)"
+  Scenario: SHARED ISSUER + COLLATERAL DEPENDENCY + DELAYED COUPON
+  Both bonds issued by p_thar → triggers R13 CONCENTRATION (>50% of bond exposure)
+  a_b2 secured by parcel RJ-UDR-FATEHSAGAR-0907 (same as fractional RE tokens!)
+    → triggers R09 CROSS_ASSET_DEPENDENCY (MEDIUM — property token + bond share one parcel)
+  a_b2 maturity 2028-11-30; a_b3 maturity 2027-04-30 — both within 24 months
+    → triggers R14 MATURITY_WALL (>20% maturing within 12 months) when asOf is late 2026
+  a_b3 PAYMENT_HISTORY has status=DELAYED for one coupon
+    → triggers R12 BOND_PAYMENT_DELAY (HIGH)
+  Series: ts_b2 "THAR28" and ts_b3 "THAR27B" — both on p_platform
+  Findings expected: R09, R12, R13, R14
+
+── ADDITIONAL SEED SCENARIOS FOR NEW RULES ────────────────────────────────────
+
+a_g4  "GoldBridge Gold ETF — Series 1 (DEMO)"   [triggers R17 + R18]
+  Scenario: PRODUCT TYPE ISOLATION — Gold ETF citing same lot as app-based gold
+  product_type: GOLD_ETF  |  issuer: p_goldbridge (new ISSUER party)
+  ref: GL-2026-0001 (same as a_g1 Kanak Pool A)
+    → triggers R01 REFERENCE_COLLISION (3-way: KGA + GBETF on same lot)
+    → triggers R17 DG_PRODUCT_TYPE_ISOLATION (HIGH — APP_DIGITAL_GOLD vs GOLD_ETF)
+  Evidence: CUSTODY_STATEMENT with same docNo as e_g1_custody (SVI-CS-2026-10-0001)
+    → triggers R18 DG_REUSED_LOT_CERTIFICATE (HIGH — same custodian doc, 2 operators)
+  Series: ts_g4 "GBETF" — 50,000 tokens × 0.01g = 500g claimed from GL-2026-0001
+  Claim: RESERVE_ALLOCATION 500g (p_svi, SVI-Jaipur-V2)
+
+a_re4  "Shop No. 12, Gumanpura Mkt — listed on BrickByte (DEMO)"   [triggers R05]
+  Scenario: FUZZY IDENTITY — similar address, different parcel ref from a_re3
+  ref: RJ-KOT-GMP-12 (different from RJ-KOT-GUMANPURA-012)
+  address: "Shop No. 12, Gumanpura Mkt, Kota" (Jaccard similarity ≥ 0.6 with a_re3)
+  lat/lon: 25.1791, 75.8392 (< 75m from a_re3's 25.179, 75.839)
+    → triggers R05 FUZZY_IDENTITY (POSSIBLE MATCH, confidence ~0.7)
+    → Note: address similarity alone is NOT proof of same legal property
+  Findings expected: R05 (MEDIUM, POSSIBLE)
+
+── TWO TOKEN SERIES ON THE SAME COLLATERAL ────────────────────────────────────
+
+ts_re2  (p_aravali, p_platform)  and  ts_re2b  (p_lakecity, p_brickbyte)
+  Both normalise to ref: RJ-UDR-FATEHSAGAR-0907
+  → Demonstrates: 2 custodians (implicit via issuers), 2 issuers, 2 platforms,
+    same collateral → R01 CRITICAL + R06 CRITICAL (combined >100%)
+
+ts_g2  (p_swarna) and  ts_g3  (p_ratna) and  ts_g4  (p_goldbridge)
+  All normalise to ref: BBC-LOT-5520 or GL-2026-0001
+  → Demonstrates: multiple custodians (p_svi, p_bbc), multiple issuers, same lot
+
+
+────────────────────────────────────────────────────────────────────────────────
+ ENTITY-RELATIONSHIP SUMMARY (abbreviated)
+────────────────────────────────────────────────────────────────────────────────
+
+  parties ──(1:N)──> assets        (issuer_id, platform_id, custodian_id, trustee_id)
+  assets  ──(1:1)──> asset_details (type-specific JSON extras)
+  assets  ──(1:N)──> token_series  (asset_id)
+  assets  ──(1:N)──> evidence      (asset_id)
+  assets  ──(1:N)──> claims        (asset_id)
+  token_series ──(1:N)──> holdings (token_series_id)
+  token_series ──(1:N)──> evidence (token_series_id, for series-scoped docs)
+  token_series ──(1:N)──> claims   (token_series_id)
+  wallets ──(1:N)──> holdings      (wallet_id)
+  evidence ──(1:N)──> evidence_history    (evidence_id)
+  evidence ──(1:N)──> evidence_challenges (evidence_id)
+  scans ──(1:N)──> risk_findings    (first_seen_scan_id, last_seen_scan_id)
+  risk_findings ──(1:N)──> guardrail_actions (finding_id)
+  relationships ──(N:M)──> any entity (typed graph edges, from_id / to_id)
+  audit_events: hash-chained append-only; covers every entity mutation
+
+
+────────────────────────────────────────────────────────────────────────────────
+ DESIGN DECISIONS
+────────────────────────────────────────────────────────────────────────────────
+
+  UUIDs           crypto.randomUUID() on every insert (newId() in util.ts)
+  Timestamps      ISO 8601 TEXT (UTC) throughout; stored as TEXT per SQLite best practice
+  Effective dates effective_from / effective_to on claims; issued_at / valid_until on evidence
+  Source provenance
+    evidence.source_type    Who produced the document (ISSUER, CUSTODIAN, REGISTRY_EXTRACT…)
+    evidence.source_party_id  FK to the party that issued it
+    evidence.submitter      Free text: who uploaded it to Nivara
+    evidence.status         8-state ladder from NOT_PROVIDED → INDEPENDENTLY_ATTESTED
+    claims.origin / series.origin  SEED | LAB | ONCHAIN — how the record was created
+  JSON policy
+    ONLY in: facts_json (evidence), details_json (asset_details), details_json (parties),
+             params_json / result_json (scenario_runs), matched_fields_json etc. (findings)
+    NEVER for: FK relationships, claim types, party kinds, severity levels — all real columns
+  Normalisation
+    primary_ref_norm / collateral_ref_norm / doc_number_norm / ref_norm:
+      uppercase, strip spaces, dashes, special chars → enables deterministic collision detection
+  Append-only audit
+    audit_events, evidence_history, reserve_ledger, receipts:
+    BEFORE UPDATE / BEFORE DELETE triggers → RAISE(ABORT) — DB-level immutability
+
+================================================================================
+  END OF RELATIONAL MODEL
+  Generated: 2026-10-31
+  Project: Nivara — Hackathon Prototype
+================================================================================
+

@@ -1,0 +1,13 @@
+node_modules
+.next
+app/data
+app/models
+.env
+.env.local
+*.tsbuildinfo
+next-env.d.ts
+contracts/artifacts
+contracts/cache
+contracts/typechain-types
+contracts/coverage
+app/src/config/deployment.31337.json
