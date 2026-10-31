@@ -1,0 +1,172 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; --glow-a: rgba(67, 112, 244, 0.08); --glow-b: rgba(255, 196, 140, 0.10); }
+.dark { color-scheme: dark; --glow-a: rgba(232, 32, 47, 0.14); --glow-b: rgba(232, 32, 47, 0.06); --grad-a: #ff5f6c; --grad-b: #e8202f; --grad-c: #ff9a62; }
+html { scrollbar-gutter: stable; scroll-behavior: smooth; }
+html, body { background: rgb(var(--c-ink-950)); color: rgb(var(--c-slate-800)); }
+body {
+  font-feature-settings: "tnum" 1, "cv11" 1;
+  background:
+    radial-gradient(900px 520px at 100% -10%, var(--glow-a), transparent 70%),
+    radial-gradient(700px 420px at -10% 0%, var(--glow-b), transparent 70%),
+    rgb(var(--c-ink-950));
+  background-attachment: fixed;
+}
+/* Theme switch: fade colours instead of snapping (only while toggling, see ThemeToggle). */
+html.theme-fade, html.theme-fade * { transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease, fill 0.35s ease !important; }
+a { color: inherit; }
+::selection { background: rgb(var(--c-brand-500) / 0.25); }
+
+@layer components {
+  .card { @apply rounded-3xl border border-ink-700/70 bg-ink-900 p-6 shadow-soft; }
+  .card-tight { @apply rounded-2xl border border-ink-700/70 bg-ink-900 p-4 shadow-soft; }
+  .h1 { @apply text-[1.75rem] font-bold tracking-tight text-slate-950; }
+  .h2 { @apply text-base font-semibold text-slate-900; }
+  .muted { @apply text-sm text-slate-500; }
+  .label { @apply mb-1.5 block text-xs font-medium text-slate-500; }
+  .input { @apply w-full rounded-xl border border-ink-600 bg-ink-850 px-3.5 py-2.5 text-sm text-slate-900 transition placeholder:text-slate-400 focus:border-brand-500 focus:bg-ink-900 focus:outline-none focus:ring-4 focus:ring-brand-500/15 disabled:opacity-50; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition duration-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-brand-500 text-white shadow-[0_8px_20px_-8px_rgb(var(--c-brand-500)/0.7)] hover:bg-brand-600 hover:shadow-[0_12px_28px_-8px_rgb(var(--c-brand-500)/0.8)]; }
+  .btn-secondary { @apply btn border border-ink-700 bg-ink-900 text-slate-800 shadow-sm hover:border-brand-300 hover:text-brand-700; }
+  .btn-danger { @apply btn border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100; }
+  .btn-approve { @apply btn border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100; }
+  .btn-ghost { @apply btn font-medium text-slate-600 hover:bg-ink-800 hover:text-slate-900; }
+  .table { @apply w-full text-left text-sm; }
+  .table th { @apply border-b border-ink-700 px-3 py-2.5 text-xs font-medium text-slate-500; }
+  .table td { @apply border-b border-ink-800 px-3 py-3 align-top; }
+  .table tbody tr { @apply transition-colors hover:bg-ink-850; }
+  .mono { @apply font-mono text-xs; }
+  .link { @apply font-medium text-brand-600 underline-offset-2 hover:underline; }
+
+  /* landing */
+  .btn-dark { @apply inline-flex items-center gap-2 rounded-full bg-slate-950 px-6 py-3.5 text-sm font-semibold text-white shadow-[0_12px_30px_-12px_rgba(15,23,42,0.6)] transition duration-300 hover:-translate-y-0.5 hover:bg-brand-600 hover:shadow-[0_16px_36px_-12px_rgb(var(--c-brand-500)/0.7)] dark:bg-brand-500; }
+  .btn-light { @apply inline-flex items-center gap-2 rounded-full border border-ink-700 bg-ink-900 px-6 py-3.5 text-sm font-semibold text-slate-800 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:border-brand-300; }
+  .text-brand-grad { background: linear-gradient(100deg, var(--grad-a, #3058e6) 0%, var(--grad-b, #6790fa) 45%, var(--grad-c, #ff9a62) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .chip { @apply inline-flex items-center gap-2 rounded-full border border-ink-700 bg-ink-900/80 px-3.5 py-1.5 text-xs font-medium text-slate-600 shadow-sm backdrop-blur; }
+}
+
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
+.animate-page-in { animation: page-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* ════════════════════════ Landing ════════════════════════ */
+/* Coin shine sweep, clipped to the coin face (the coin circle inside Coin.tsx's viewBox). */
+.coin-shine-mask { position: absolute; left: 4.2%; top: 4.2%; width: 91.5%; height: 89.8%; border-radius: 50%; overflow: hidden; pointer-events: none; }
+.coin-shine-bar {
+  position: absolute; top: -25%; left: 0; width: 28%; height: 150%; will-change: transform;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0));
+  transform: translate3d(-160%, 0, 0) rotate(25deg); animation: coin-shine 6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+@keyframes coin-shine { 0%, 55% { transform: translate3d(-160%, 0, 0) rotate(25deg); } 80%, 100% { transform: translate3d(420%, 0, 0) rotate(25deg); } }
+
+/* Hero entrance: staggered rise from first paint (CSS, so it never waits for JavaScript). */
+.hero-in { animation: rise 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: var(--d, 0ms); }
+@keyframes rise { from { opacity: 0; transform: translate3d(0, 28px, 0); } to { opacity: 1; transform: none; } }
+
+html.js [data-reveal] { opacity: 0; transform: translateY(28px); transition: opacity 0.9s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); transition-delay: var(--d, 0ms); }
+html.js [data-reveal].is-shown { opacity: 1; transform: none; }
+
+.landing-blobs { position: absolute; inset: 0 0 auto; height: 1100px; pointer-events: none; overflow: hidden; }
+.landing-blobs::before, .landing-blobs::after { content: ""; position: absolute; border-radius: 50%; filter: blur(60px); animation: drift 16s ease-in-out infinite alternate; }
+.landing-blobs::before { width: 680px; height: 680px; right: -120px; top: 40px; background: radial-gradient(closest-side, rgba(103, 144, 250, 0.35), rgba(103, 144, 250, 0)); }
+.landing-blobs::after { width: 520px; height: 520px; right: 280px; top: 360px; background: radial-gradient(closest-side, rgba(255, 170, 120, 0.30), rgba(255, 170, 120, 0)); animation-delay: -6s; }
+@keyframes drift { to { transform: translate3d(-40px, 30px, 0) scale(1.08); } }
+
+.pulse-dot { position: relative; width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
+.pulse-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #22c55e; animation: ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; }
+@keyframes ping { 75%, 100% { transform: scale(2.6); opacity: 0; } }
+
+/* phone mockup */
+.phone-tilt { transform: perspective(1800px) rotateY(-14deg) rotateX(6deg) rotateZ(2deg); transform-style: preserve-3d; }
+.phone {
+  position: relative; width: 300px; aspect-ratio: 9 / 19.2; border-radius: 52px; padding: 11px;
+  background: linear-gradient(140deg, #f4f6f9 0%, #b8c0cc 22%, #eef1f5 48%, #9aa3b0 78%, #e6e9ee 100%);
+  box-shadow: 0 60px 100px -40px rgba(30, 45, 90, 0.55), 0 30px 50px -30px rgba(0, 0, 0, 0.35), inset 0 0 0 1.5px rgba(255, 255, 255, 0.7), inset 0 0 0 4px rgba(0, 0, 0, 0.05);
+}
+.phone-screen { position: relative; height: 100%; border-radius: 42px; overflow: hidden; background: #f5f7fc; box-shadow: inset 0 0 0 2px #0b0f19; }
+.phone-island { position: absolute; top: 10px; left: 50%; width: 88px; height: 25px; margin-left: -44px; border-radius: 20px; background: #0b0f19; z-index: 2; }
+.phone-glare { position: absolute; inset: 0; border-radius: 42px; pointer-events: none; background: linear-gradient(115deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0) 32%); }
+
+.float-slow { animation: float 7s ease-in-out infinite; }
+.float-a { animation: float 6s ease-in-out infinite; }
+.float-b { animation: float 7s ease-in-out -2s infinite; }
+.float-c { animation: float 8s ease-in-out -4s infinite; }
+@keyframes float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -14px; } }
+
+.marquee { overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.marquee-track { display: flex; width: max-content; animation: marquee 50s linear infinite; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+/* pastel showcase tiles */
+.tile-sky { background: linear-gradient(160deg, #e3ecff 0%, #f6f9ff 70%); }
+.tile-peach { background: linear-gradient(160deg, #ffe6d3 0%, #fff7f0 70%); }
+.tile-mint { background: linear-gradient(160deg, #d8f4e8 0%, #f3fbf7 70%); }
+.tile-lilac { background: linear-gradient(160deg, #ebe4ff 0%, #f8f5ff 70%); }
+
+.spotlight::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.3s;
+  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.85), transparent 50%);
+}
+.spotlight:hover::before { opacity: 1; }
+
+.steps-line { background: linear-gradient(90deg, transparent, rgba(67, 112, 244, 0.4), rgba(255, 154, 98, 0.4), transparent); }
+
+.cta-panel {
+  background:
+    radial-gradient(60% 90% at 85% 0%, rgba(103, 144, 250, 0.45), transparent 70%),
+    radial-gradient(50% 80% at 0% 100%, rgba(255, 154, 98, 0.25), transparent 70%),
+    #0d1530;
+}
+
+/* ════════════════════════ Charts ════════════════════════
+   Validated categorical order (dataviz reference palette; scripts/validate_palette.js on #ffffff and #141416):
+   slots 1-3 pass all-pairs, 1-6 pass adjacent. Light 3, 4, 5 are below 3:1, so every chart using them prints
+   labels/values beside the marks. Status colours are reserved for severity and always ship with a text label. */
+:root {
+  --viz-1: #2a78d6; --viz-2: #eb6834; --viz-3: #1baf7a; --viz-4: #eda100; --viz-5: #e87ba4; --viz-6: #008300; --viz-other: #a3a29b;
+  --st-good: #0ca30c; --st-critical: #d03b3b; --st-serious: #ec835a; --st-warning: #fab219; --st-neutral: #898781;
+}
+.dark { --viz-1: #3987e5; --viz-2: #d95926; --viz-3: #199e70; --viz-4: #c98500; --viz-5: #d55181; --viz-6: #008300; --viz-other: #5c5b57; }
+@keyframes bar-grow { from { transform: scaleX(0); } }
+.bar-grow { transform-origin: left center; animation: bar-grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* ════════════════════════ Dark theme (red / black) ════════════════════════
+   Utility classes switch through the mirrored colour variables in tailwind.config.ts; these are the
+   hand-written landing colours that need their own dark values. */
+.dark .landing-blobs::before { background: radial-gradient(closest-side, rgba(232, 32, 47, 0.32), rgba(232, 32, 47, 0)); }
+.dark .landing-blobs::after { background: radial-gradient(closest-side, rgba(255, 95, 60, 0.16), rgba(255, 95, 60, 0)); }
+.dark .phone { background: linear-gradient(140deg, #3a3a40 0%, #141416 22%, #2c2c31 48%, #0d0d0f 78%, #34343a 100%); box-shadow: 0 60px 100px -40px rgba(232, 32, 47, 0.35), 0 30px 50px -30px rgba(0, 0, 0, 0.8), inset 0 0 0 1.5px rgba(255, 255, 255, 0.12); }
+.dark .phone-screen { background: #0c0c0e; box-shadow: inset 0 0 0 2px #000; }
+.dark .phone-glare { background: linear-gradient(115deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 32%); }
+.dark .tile-sky { background: linear-gradient(160deg, #2a0c10 0%, #141416 70%); }
+.dark .tile-peach { background: linear-gradient(160deg, #2a170f 0%, #141416 70%); }
+.dark .tile-mint { background: linear-gradient(160deg, #1f1012 0%, #141416 70%); }
+.dark .tile-lilac { background: linear-gradient(160deg, #221218 0%, #141416 70%); }
+.dark .spotlight::before { background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(232, 32, 47, 0.14), transparent 50%); }
+.dark .steps-line { background: linear-gradient(90deg, transparent, rgba(232, 32, 47, 0.5), rgba(255, 95, 60, 0.35), transparent); }
+.dark .cta-panel {
+  background:
+    radial-gradient(60% 90% at 85% 0%, rgba(232, 32, 47, 0.45), transparent 70%),
+    radial-gradient(50% 80% at 0% 100%, rgba(255, 95, 60, 0.18), transparent 70%),
+    #0f0a0b;
+}
+/* React Flow controls and the liquidity chart read these; set per theme. */
+:root { --graph-node-bg: #ffffff; --graph-node-fg: #1e293b; --graph-border: #e3e8f1; --graph-edge: #cbd5e1; --graph-label-bg: #ffffff; --graph-grid: #d5dce8; --chart-bid: #3058e6; --chart-bid-fill: rgba(67, 112, 244, 0.18); --chart-label: #334155; }
+.dark { --graph-node-bg: #141416; --graph-node-fg: #ededed; --graph-border: #2a2a2f; --graph-edge: #3a3a40; --graph-label-bg: #0a0a0b; --graph-grid: #232327; --chart-bid: #ff8a94; --chart-bid-fill: rgba(232, 32, 47, 0.22); --chart-label: #d4d4d4; }
+.dark .react-flow__controls-button { background: #1a1a1d; border-color: #2a2a2f; fill: #d4d4d4; color: #d4d4d4; }
+.dark .react-flow__controls-button:hover { background: #26262a; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bar-grow, .hero-in, .float-slow, .float-a, .float-b, .float-c, .marquee-track, .landing-blobs::before, .landing-blobs::after, .coin-shine-bar, .animate-page-in { animation: none !important; }
+  html.js [data-reveal] { opacity: 1; transform: none; transition: none; }
+}
+
+/* Printing a receipt: only the receipt itself goes on paper (or into "Save as PDF"). */
+@media print {
+  body * { visibility: hidden !important; }
+  #receipt, #receipt * { visibility: visible !important; }
+  #receipt { position: absolute; inset: 0 auto auto 0; width: 100%; box-shadow: none; border: 0; }
+  .no-print { display: none !important; }
+}

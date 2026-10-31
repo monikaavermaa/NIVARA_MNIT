@@ -1,0 +1,418 @@
+{
+  "trainedAt": "2026-10-31T02:29:12.695Z",
+  "seed": 20261031,
+  "samplesPerBand": 3000,
+  "note": "Trained on SYNTHETIC investors from scripts/tools.ts (train) — demonstrates the pipeline; not validated on real people.",
+  "bands": {
+    "18-25": {
+      "features": [
+        "experience",
+        "emergency_fund",
+        "debt",
+        "loss_reaction",
+        "study"
+      ],
+      "classes": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "weights": [
+        [
+          -1.5893,
+          -3.9324,
+          -3.1581,
+          -2.8586,
+          -1.8903
+        ],
+        [
+          -0.7463,
+          -2.0968,
+          -1.7267,
+          -1.2339,
+          -0.9571
+        ],
+        [
+          -0.0629,
+          0.0616,
+          -0.1689,
+          0.0263,
+          -0.2392
+        ],
+        [
+          0.6544,
+          2.0892,
+          1.8035,
+          1.3574,
+          0.7958
+        ],
+        [
+          1.7442,
+          3.8785,
+          3.2502,
+          2.7088,
+          2.2909
+        ]
+      ],
+      "bias": [
+        4.5705,
+        3.2559,
+        1.3424,
+        -2.4354,
+        -6.7334
+      ],
+      "metrics": {
+        "accuracy_all_questions": 0.652,
+        "accuracy": 0.62,
+        "within_one": 0.987,
+        "test_samples": 600
+      },
+      "importance": {
+        "experience": 0.12,
+        "horizon": 0.057,
+        "loss_reaction": 0.208,
+        "emergency_fund": 0.31,
+        "income": 0.003,
+        "dependents": 0.002,
+        "debt": 0.278,
+        "goal": -0.008,
+        "study": 0.117,
+        "retirement": 0.007,
+        "pension": 0.003,
+        "withdrawals": 0,
+        "health_cover": -0.007,
+        "concentration": 0.003
+      }
+    },
+    "26-35": {
+      "features": [
+        "experience",
+        "income",
+        "horizon",
+        "debt",
+        "loss_reaction"
+      ],
+      "classes": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "weights": [
+        [
+          -1.4527,
+          -2.3669,
+          -2.3654,
+          -2.8728,
+          -2.8358
+        ],
+        [
+          -1.0236,
+          -1.7576,
+          -1.3833,
+          -1.723,
+          -1.5914
+        ],
+        [
+          -0.0706,
+          -0.202,
+          -0.1885,
+          -0.2276,
+          -0.1764
+        ],
+        [
+          0.7183,
+          1.2031,
+          1.1536,
+          1.5499,
+          1.5937
+        ],
+        [
+          1.8285,
+          3.1235,
+          2.7836,
+          3.2735,
+          3.0099
+        ]
+      ],
+      "bias": [
+        4.0619,
+        3.5314,
+        1.6011,
+        -2.082,
+        -7.1124
+      ],
+      "metrics": {
+        "accuracy_all_questions": 0.658,
+        "accuracy": 0.59,
+        "within_one": 0.985,
+        "test_samples": 600
+      },
+      "importance": {
+        "experience": 0.108,
+        "horizon": 0.23,
+        "loss_reaction": 0.213,
+        "emergency_fund": 0.003,
+        "income": 0.25,
+        "dependents": 0.008,
+        "debt": 0.23,
+        "goal": 0.125,
+        "study": 0.012,
+        "retirement": 0.012,
+        "pension": -0.002,
+        "withdrawals": -0.003,
+        "health_cover": 0.012,
+        "concentration": -0.012
+      }
+    },
+    "36-50": {
+      "features": [
+        "experience",
+        "dependents",
+        "loss_reaction",
+        "income",
+        "retirement"
+      ],
+      "classes": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "weights": [
+        [
+          -1.5431,
+          -4.1527,
+          -2.8121,
+          -2.8299,
+          -2.1967
+        ],
+        [
+          -0.5369,
+          -1.9492,
+          -1.0667,
+          -1.1059,
+          -1.0182
+        ],
+        [
+          -0.0282,
+          0.2158,
+          0.1559,
+          0.0117,
+          0.1385
+        ],
+        [
+          0.6453,
+          2.3917,
+          1.3373,
+          1.2737,
+          1.1932
+        ],
+        [
+          1.4629,
+          3.4945,
+          2.3855,
+          2.6504,
+          1.8833
+        ]
+      ],
+      "bias": [
+        5.4129,
+        3.31,
+        0.9101,
+        -2.9338,
+        -6.6992
+      ],
+      "metrics": {
+        "accuracy_all_questions": 0.68,
+        "accuracy": 0.637,
+        "within_one": 0.992,
+        "test_samples": 600
+      },
+      "importance": {
+        "experience": 0.103,
+        "horizon": 0.007,
+        "loss_reaction": 0.24,
+        "emergency_fund": 0.003,
+        "income": 0.222,
+        "dependents": 0.368,
+        "debt": 0.002,
+        "goal": 0.01,
+        "study": 0.008,
+        "retirement": 0.182,
+        "pension": 0.012,
+        "withdrawals": 0.017,
+        "health_cover": 0.002,
+        "concentration": 0.105
+      }
+    },
+    "51-60": {
+      "features": [
+        "experience",
+        "retirement",
+        "horizon",
+        "health_cover",
+        "loss_reaction"
+      ],
+      "classes": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "weights": [
+        [
+          -1.572,
+          -4.2474,
+          -3.3991,
+          -2.4682,
+          -2.2644
+        ],
+        [
+          -0.2915,
+          -1.3784,
+          -1.0682,
+          -0.8455,
+          -0.7718
+        ],
+        [
+          0.2426,
+          0.7646,
+          0.5573,
+          0.3752,
+          0.3505
+        ],
+        [
+          0.8808,
+          2.4405,
+          2.0052,
+          1.4334,
+          1.1725
+        ],
+        [
+          0.74,
+          2.4208,
+          1.9048,
+          1.5051,
+          1.5132
+        ]
+      ],
+      "bias": [
+        6.8017,
+        3.1678,
+        -0.2682,
+        -4.3652,
+        -5.336
+      ],
+      "metrics": {
+        "accuracy_all_questions": 0.657,
+        "accuracy": 0.625,
+        "within_one": 0.99,
+        "test_samples": 600
+      },
+      "importance": {
+        "experience": 0.105,
+        "horizon": 0.205,
+        "loss_reaction": 0.145,
+        "emergency_fund": -0.005,
+        "income": 0.01,
+        "dependents": 0.002,
+        "debt": -0.01,
+        "goal": -0.002,
+        "study": 0.008,
+        "retirement": 0.328,
+        "pension": 0.007,
+        "withdrawals": 0.013,
+        "health_cover": 0.178,
+        "concentration": 0.103
+      }
+    },
+    "60+": {
+      "features": [
+        "experience",
+        "withdrawals",
+        "pension",
+        "health_cover",
+        "loss_reaction"
+      ],
+      "classes": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "weights": [
+        [
+          -1.0127,
+          -3.8144,
+          -3.7331,
+          -3.1049,
+          -2.0969
+        ],
+        [
+          -0.3673,
+          -1.0908,
+          -0.5364,
+          -0.8207,
+          -0.5847
+        ],
+        [
+          0.3679,
+          0.735,
+          1.0191,
+          0.55,
+          0.4438
+        ],
+        [
+          0.3989,
+          2.1623,
+          2.0701,
+          1.7245,
+          0.9655
+        ],
+        [
+          0.6131,
+          2.0079,
+          1.1802,
+          1.6511,
+          1.2723
+        ]
+      ],
+      "bias": [
+        8.1252,
+        2.7952,
+        -1.1188,
+        -4.7572,
+        -5.0443
+      ],
+      "metrics": {
+        "accuracy_all_questions": 0.653,
+        "accuracy": 0.677,
+        "within_one": 0.98,
+        "test_samples": 600
+      },
+      "importance": {
+        "experience": 0.012,
+        "horizon": 0.037,
+        "loss_reaction": 0.107,
+        "emergency_fund": 0.007,
+        "income": -0.005,
+        "dependents": -0.003,
+        "debt": -0.005,
+        "goal": -0.013,
+        "study": 0,
+        "retirement": -0.002,
+        "pension": 0.223,
+        "withdrawals": 0.26,
+        "health_cover": 0.195,
+        "concentration": -0.013
+      }
+    }
+  }
+}
